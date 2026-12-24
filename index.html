@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסלול הטיול המשפחתי</title>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --panel: #ffffff;
+    --fg: #1f1b16;
+    --fg-muted: #6b6257;
+    --border: #e4ddd3;
+    --accent: #b5542a;
+    --ok: #2f9e44;
+    --warn: #e0922f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1815;
+      --panel: #26211c;
+      --fg: #f1ece4;
+      --fg-muted: #ab9f8e;
+      --border: #3a332b;
+      --accent: #e08a5b;
+      --ok: #5fb87a;
+      --warn: #e0a95f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  #app { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 4px; }
+  .route-line { color: var(--fg-muted); margin: 0 0 4px; font-size: 0.95rem; }
+  .dates-line { margin: 0 0 18px; font-size: 0.95rem; }
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card .label { font-size: 0.78rem; color: var(--fg-muted); margin-bottom: 4px; }
+  .card .value { font-size: 1.05rem; font-weight: 600; }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .chip.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; padding: 10px 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .legend .who { display: flex; align-items: center; gap: 5px; font-size: 0.82rem; }
+  .avatar {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%; font-size: 0.72rem; font-weight: 700;
+    color: #fff; border: 2px solid transparent; user-select: none;
+    opacity: 0.35; flex: 0 0 auto; cursor: default;
+  }
+  .avatar.on { opacity: 1; border-color: var(--fg); }
+  .avatar.mine { cursor: pointer; }
+  .avatar.mine:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .whoami-bar {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 18px; font-size: 0.9rem;
+  }
+  .whoami-bar .whoami-current { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .whoami-bar .whoami-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .whoami-bar button.who-btn {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--fg); border-radius: 999px; padding: 5px 12px;
+    font: inherit; font-size: 0.85rem; cursor: pointer;
+  }
+  .whoami-bar button.who-btn .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  .whoami-bar a.change-link { color: var(--fg-muted); text-decoration: underline; cursor: pointer; font-size: 0.82rem; }
+  .tablist {
+    display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border);
+    margin-bottom: 18px; padding-bottom: 2px;
+  }
+  .tablist button {
+    flex: 0 0 auto; background: none; border: none; color: var(--fg-muted);
+    font: inherit; font-size: 0.92rem; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tablist button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+  .section-title { font-size: 1.1rem; font-weight: 600; margin: 20px 0 8px; }
+  .note {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; font-size: 0.9rem; color: var(--fg-muted); margin-bottom: 18px;
+  }
+  table.trip-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 0.9rem; }
+  table.trip-table th, table.trip-table td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  table.trip-table th { color: var(--fg-muted); font-weight: 600; font-size: 0.78rem; }
+  .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .list-card h3 { font-size: 0.95rem; font-weight: 600; margin: 0 0 8px; }
+  .list-card ul { margin: 0; padding-right: 1.1em; }
+  .list-card li { margin-bottom: 6px; font-size: 0.9rem; }
+  .list-card.closed { border-right: 3px solid var(--ok); padding-right: 12px; }
+  .list-card.open { border-right: 3px solid var(--warn); padding-right: 12px; }
+  .hotel-chip {
+    display: inline-block; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 0.9rem; margin-bottom: 12px;
+  }
+  .day-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .day-card .day-head { font-weight: 600; margin-bottom: 10px; }
+  .poi-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .poi-row:first-of-type { border-top: none; }
+  .poi-text { flex: 1 1 220px; min-width: 0; font-size: 0.9rem; }
+  .poi-text .poi-note { color: var(--fg-muted); font-size: 0.82rem; }
+  .poi-votes { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .poi-count { font-size: 0.78rem; color: var(--fg-muted); min-width: 34px; text-align: left; }
+  details.reels { margin-top: 10px; font-size: 0.88rem; }
+  details.reels summary { cursor: pointer; color: var(--fg-muted); font-size: 0.8rem; }
+  details.reels ul { padding-right: 1.1em; }
+  details.reels a { color: var(--fg); }
+  .caveat { font-size: 0.8rem; color: var(--fg-muted); margin-top: 8px; }
+  #save-note { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 999px; padding: 6px 16px; font-size: 0.82rem; box-shadow: 0 2px 10px rgba(0,0,0,0.15); z-index: 10; }
+
+  .gate { max-width: 360px; margin: 20vh auto 0; text-align: center; padding: 0 16px; }
+  .gate h1 { font-size: 1.1rem; }
+  .gate input {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font: inherit; font-size: 1rem; margin-top: 14px; background: var(--panel); color: var(--fg);
+  }
+  .gate button {
+    width: 100%; margin-top: 10px; padding: 10px 12px; border: none; border-radius: 8px;
+    background: var(--accent); color: #fff; font: inherit; font-size: 1rem; cursor: pointer;
+  }
+  .gate .err { color: #c0392b; font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<div id="app">טוען…</div>
+<script>
+(function () {
+  "use strict";
+
+  var WORKER_URL = "https://REPLACE-WITH-YOUR-WORKER-URL.workers.dev";
+  var PASS_KEY = "usa2027_pass";
+  var ME_KEY = "usa2027_whoami";
+  var POLL_MS = 15000;
+
+  function getPass() {
+    try { return localStorage.getItem(PASS_KEY) || ""; } catch (e) { return ""; }
+  }
+  function setPass(p) {
+    try { localStorage.setItem(PASS_KEY, p); } catch (e) {}
+  }
+  function clearPass() {
+    try { localStorage.removeItem(PASS_KEY); } catch (e) {}
+  }
+
+  function getMe() {
+    try { return localStorage.getItem(ME_KEY) || ""; } catch (e) { return ""; }
+  }
+  function setMe(key) {
+    try { localStorage.setItem(ME_KEY, key); } catch (e) {}
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  var TRIP = null;
+  var currentVotes = {};
+  var activeTab = "overview";
+
+  // ---------- Gate ----------
+
+  function gateHtml(err) {
+    return '<div class="gate">' +
+      '<h1>מסלול הטיול המשפחתי</h1>' +
+      '<p style="color:var(--fg-muted);font-size:0.9rem">הזינו את קוד הכניסה המשפחתי</p>' +
+      '<input id="pass-input" type="password" autocomplete="off" placeholder="קוד כניסה">' +
+      '<button id="pass-submit">כניסה</button>' +
+      '<div class="err">' + (err ? escapeHtml(err) : "") + '</div>' +
+      '</div>';
+  }
+
+  function showGate(err) {
+    document.getElementById("app").innerHTML = gateHtml(err);
+    var input = document.getElementById("pass-input");
+    var btn = document.getElementById("pass-submit");
+    function submit() {
+      var val = input.value.trim();
+      if (!val) return;
+      tryPass(val);
+    }
+    btn.addEventListener("click", submit);
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+    input.focus();
+  }
+
+  function tryPass(pass) {
+    document.getElementById("app").innerHTML = "בודק…";
+    fetchData(pass).then(function (data) {
+      setPass(pass);
+      TRIP = data.trip;
+      currentVotes = data.votes || {};
+      render(currentVotes);
+      setInterval(poll, POLL_MS);
+    }).catch(function (err) {
+      if (err && err.code === 401) {
+        showGate("קוד שגוי, נסו שוב");
+      } else {
+        showGate("בעיית חיבור - בדקו אינטרנט ונסו שוב");
+      }
+    });
+  }
+
+  function fetchData(pass) {
+    return fetch(WORKER_URL, { headers: { "X-Family-Pass": pass } }).then(function (res) {
+      if (res.status === 401) { var e = new Error("unauthorized"); e.code = 401; throw e; }
+      if (!res.ok) throw new Error("bad status");
+      return res.json();
+    });
+  }
+
+  // ---------- Rendering ----------
+
+  function avatarsHtml(poiId, votes) {
+    var v = votes[poiId] || {};
+    var me = getMe();
+    var html = "";
+    for (var i = 0; i < TRIP.family.length; i++) {
+      var m = TRIP.family[i];
+      var on = !!v[m.key];
+      var mine = m.key === me;
+      var cls = "avatar" + (on ? " on" : "") + (mine ? " mine" : "");
+      var title = mine ? escapeHtml(m.name) + " (את/ה)" : escapeHtml(m.name) + " - רק את/ה יכול/ה לסמן או לבטל בשבילך";
+      html += '<span class="' + cls + '"' + (mine ? ' data-poi="' + poiId + '" data-member="' + m.key + '"' : '') +
+        ' style="background:' + m.color + '" title="' + title + '">' + escapeHtml(m.initials) + '</span>';
+    }
+    var count = Object.keys(v).filter(function (k) { return v[k]; }).length;
+    html += '<span class="poi-count">' + count + '/' + TRIP.family.length + '</span>';
+    return html;
+  }
+
+  function poiRowHtml(poi, votes) {
+    return '<div class="poi-row">' +
+      '<div class="poi-text">' + escapeHtml(poi.label) +
+      (poi.note ? ' <span class="poi-note">(' + escapeHtml(poi.note) + ')</span>' : '') +
+      '</div>' +
+      '<div class="poi-votes">' + avatarsHtml(poi.id, votes) + '</div>' +
+      '</div>';
+  }
+
+  function dayCardHtml(day, votes) {
+    var html = '<div class="day-card"><div class="day-head">' + escapeHtml(day.date) + ' — ' + escapeHtml(day.title) + '</div>';
+    for (var i = 0; i < day.pois.length; i++) html += poiRowHtml(day.pois[i], votes);
+    html += '</div>';
+    return html;
+  }
+
+  function reelsHtml(cityId) {
+    var list = TRIP.reels[cityId];
+    if (!list) return "";
+    var items = list.map(function (r) {
+      return '<li>' + escapeHtml(r[0]) + ': <a href="' + escapeHtml(r[1]) + '" target="_blank" rel="noopener">' + escapeHtml(r[1].replace("https://", "")) + '</a></li>';
+    }).join("");
+    return '<details class="reels"><summary>שמורים שנכנסו למסלול</summary><ul>' + items + '</ul></details>';
+  }
+
+  function routeTableHtml() {
+    var rows = TRIP.route.map(function (r) {
+      return '<tr><td>' + escapeHtml(r.station) + '</td><td>' + escapeHtml(r.dates) + '</td><td>' + r.nights +
+        '</td><td>' + escapeHtml(r.hotel) + '</td><td>' + escapeHtml(r.status) + '</td></tr>';
+    }).join("");
+    return '<div class="table-wrap"><table class="trip-table"><thead><tr>' +
+      '<th>תחנה</th><th>תאריכים</th><th>לילות</th><th>מלון</th><th>סטטוס</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function overviewHtml() {
+    var ov = TRIP.overview;
+    var closed = ov.closed.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join("");
+    var open = ov.open.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join("");
+    return '<h2 class="section-title">המסלול לפי תחנות</h2>' + routeTableHtml() +
+      '<div class="note"><strong>העיקרון לאורך הטיול:</strong> ' + escapeHtml(ov.principle) + '</div>' +
+      '<div class="two-col">' +
+      '<div class="list-card closed"><h3>כבר סגור</h3><ul>' + closed + '</ul></div>' +
+      '<div class="list-card open"><h3>עדיין פתוח</h3><ul>' + open + '</ul></div></div>' +
+      '<p class="caveat">' + escapeHtml(ov.caveat) + '</p>';
+  }
+
+  function cityTabHtml(cityId, votes) {
+    var html = "";
+    if (TRIP.hotelNotes[cityId]) html += '<div class="hotel-chip">' + escapeHtml(TRIP.hotelNotes[cityId]) + '</div>';
+    var days = TRIP.days[cityId] || [];
+    for (var i = 0; i < days.length; i++) html += dayCardHtml(days[i], votes);
+    html += reelsHtml(cityId);
+    return html;
+  }
+
+  function hotelsTabHtml() {
+    var items = TRIP.hotelsInfo.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join("");
+    return '<h2 class="section-title">מלונות וכרטיסים</h2>' + routeTableHtml() +
+      '<h2 class="section-title">כרטיסים ותחבורה</h2>' +
+      '<div class="list-card" style="margin-bottom:16px"><ul>' + items + '</ul></div>';
+  }
+
+  function whoamiBarHtml() {
+    var me = getMe();
+    var meObj = null;
+    for (var i = 0; i < TRIP.family.length; i++) if (TRIP.family[i].key === me) meObj = TRIP.family[i];
+
+    if (meObj) {
+      return '<div class="whoami-bar"><div class="whoami-current">' +
+        'מחובר/ת בתור <span class="who-btn" style="background:' + meObj.color + ';color:#fff;border-radius:999px;padding:3px 10px">' + escapeHtml(meObj.name) + '</span>' +
+        ' - רק את/ה יכול/ה לסמן או לבטל את ההצבעות שלך.' +
+        ' <a class="change-link" data-action="change-who">(זה לא אני)</a>' +
+        '</div></div>';
+    }
+
+    var buttons = TRIP.family.map(function (m) {
+      return '<button class="who-btn" data-action="set-who" data-who="' + m.key + '">' +
+        '<span class="dot" style="background:' + m.color + '"></span>' + escapeHtml(m.name) + '</button>';
+    }).join("");
+    return '<div class="whoami-bar"><div class="whoami-pick">' +
+      'לפני שמסמנים: מי/ה את/ה?&nbsp;' + buttons +
+      '</div></div>';
+  }
+
+  function headerHtml() {
+    var legend = TRIP.family.map(function (m) {
+      return '<span class="who"><span class="avatar on" style="background:' + m.color + '">' + escapeHtml(m.initials) + '</span>' + escapeHtml(m.name) + '</span>';
+    }).join("");
+    var cards = TRIP.meta.cards.map(function (c) {
+      var val = c.chip ? '<span class="chip ' + c.chip + '">' + escapeHtml(c.value) + '</span>' : escapeHtml(c.value);
+      return '<div class="card"><div class="label">' + escapeHtml(c.label) + '</div><div class="value">' + val + '</div></div>';
+    }).join("");
+    return '<h1>' + escapeHtml(TRIP.meta.title) + '</h1>' +
+      '<p class="route-line">' + escapeHtml(TRIP.meta.routeLine) + '</p>' +
+      '<p class="dates-line">' + escapeHtml(TRIP.meta.datesLine) + '</p>' +
+      '<div class="cards-grid">' + cards + '</div>' +
+      '<div class="legend">' + legend + '</div>';
+  }
+
+  function tabsNavHtml(active) {
+    var html = '<div role="tablist" class="tablist" aria-label="חלקי המסלול">';
+    for (var i = 0; i < TRIP.cities.length; i++) {
+      var c = TRIP.cities[i];
+      html += '<button role="tab" data-tab="' + c.id + '" aria-selected="' + (c.id === active ? "true" : "false") + '">' + escapeHtml(c.label) + '</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function panelHtml(cityId, votes) {
+    if (cityId === "overview") return overviewHtml();
+    if (cityId === "hotels") return hotelsTabHtml();
+    return cityTabHtml(cityId, votes);
+  }
+
+  function renderBody(votes) {
+    return headerHtml() + whoamiBarHtml() + tabsNavHtml(activeTab) +
+      '<div id="panel">' + panelHtml(activeTab, votes) + '</div>';
+  }
+
+  function attachHandlers() {
+    var tabs = document.querySelectorAll(".tablist [role=tab]");
+    tabs.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        activeTab = btn.getAttribute("data-tab");
+        render(currentVotes);
+      });
+    });
+    var avatars = document.querySelectorAll(".avatar[data-poi]");
+    avatars.forEach(function (el) {
+      el.addEventListener("click", function () { onVote(el.getAttribute("data-poi"), el.getAttribute("data-member")); });
+    });
+    var whoBtns = document.querySelectorAll('[data-action="set-who"]');
+    whoBtns.forEach(function (el) {
+      el.addEventListener("click", function () {
+        setMe(el.getAttribute("data-who"));
+        render(currentVotes);
+      });
+    });
+    var changeLink = document.querySelector('[data-action="change-who"]');
+    if (changeLink) {
+      changeLink.addEventListener("click", function () {
+        setMe("");
+        render(currentVotes);
+      });
+    }
+  }
+
+  function render(votes) {
+    currentVotes = votes;
+    document.getElementById("app").innerHTML = renderBody(votes);
+    attachHandlers();
+  }
+
+  function showSaveNote(text) {
+    var el = document.getElementById("save-note");
+    if (el) el.remove();
+    if (!text) return;
+    el = document.createElement("div");
+    el.id = "save-note";
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 3500);
+  }
+
+  function poll() {
+    var pass = getPass();
+    if (!pass) return;
+    fetchData(pass).then(function (data) {
+      TRIP = data.trip;
+      render(data.votes || {});
+    }).catch(function (err) {
+      if (err && err.code === 401) {
+        clearPass();
+        showGate("קוד הכניסה כבר לא תקף, הזינו שוב");
+      }
+    });
+  }
+
+  function onVote(poiId, memberKey) {
+    var pass = getPass();
+    var votes = currentVotes;
+    votes[poiId] = votes[poiId] || {};
+    var newValue = !votes[poiId][memberKey];
+    if (newValue) votes[poiId][memberKey] = true; else delete votes[poiId][memberKey];
+    render(votes);
+
+    fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Family-Pass": pass },
+      body: JSON.stringify({ poiId: poiId, memberKey: memberKey, value: newValue })
+    }).then(function (res) {
+      if (res.status === 401) { var e = new Error("unauthorized"); e.code = 401; throw e; }
+      if (!res.ok) throw new Error("bad status");
+      return res.json();
+    }).then(function (serverVotes) {
+      render(serverVotes);
+      showSaveNote("נשמר לכולם");
+    }).catch(function (err) {
+      if (err && err.code === 401) {
+        clearPass();
+        showGate("קוד הכניסה כבר לא תקף, הזינו שוב");
+      } else {
+        showSaveNote("לא נשמר - בדקו חיבור לאינטרנט ונסו שוב");
+      }
+    });
+  }
+
+  // ---------- Boot ----------
+
+  var savedPass = getPass();
+  if (savedPass) {
+    fetchData(savedPass).then(function (data) {
+      TRIP = data.trip;
+      currentVotes = data.votes || {};
+      render(currentVotes);
+      setInterval(poll, POLL_MS);
+    }).catch(function (err) {
+      if (err && err.code === 401) clearPass();
+      showGate(err && err.code === 401 ? "קוד הכניסה כבר לא תקף, הזינו שוב" : "");
+    });
+  } else {
+    showGate();
+  }
+})();
+</script>
+</body>
+</html>
