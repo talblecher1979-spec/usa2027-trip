@@ -132,13 +132,39 @@
     background: var(--accent); color: #fff; font: inherit; font-size: 1rem; cursor: pointer;
   }
   .gate .err { color: #c0392b; font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
+
+  .poi-menu { position: relative; font-size: 0.78rem; flex: 0 0 auto; }
+  .poi-menu summary { cursor: pointer; color: var(--fg-muted); list-style: none; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; }
+  .poi-menu summary::-webkit-details-marker { display: none; }
+  .poi-menu ul {
+    position: absolute; z-index: 5; inset-inline-start: 0; top: 100%;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; margin: 4px 0 0; list-style: none; min-width: 120px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  }
+  .poi-menu ul li { margin: 5px 0; white-space: nowrap; }
+  .poi-menu ul a { color: var(--fg); text-decoration: none; }
+  .poi-menu ul a:hover { text-decoration: underline; }
+
+  .day-map { height: 200px; border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border); overflow: hidden; }
+  .day-map .leaflet-tooltip { font-size: 0.72rem; }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
 <div id="app">טוען…</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function () {
   "use strict";
+
+  if (window.L) {
+    L.Icon.Default.mergeOptions({
+      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
+    });
+  }
 
   var WORKER_URL = "https://flat-block-b2da.talblecher1979.workers.dev";
   var PASS_KEY = "usa2027_pass";
@@ -169,6 +195,7 @@
   var TRIP = null;
   var currentVotes = {};
   var activeTab = "overview";
+  var dayMaps = {};
 
   // ---------- Gate ----------
 
@@ -241,20 +268,82 @@
     return html;
   }
 
+  function poiMenuHtml(poi) {
+    var hasGeo = poi.lat != null && poi.lng != null;
+    if (!hasGeo && !poi.website && !poi.reelUrl) return "";
+    var items = "";
+    if (poi.website) {
+      items += '<li><a href="' + escapeHtml(poi.website) + '" target="_blank" rel="noopener">אתר רשמי</a></li>';
+    }
+    if (hasGeo) {
+      var mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(poi.label);
+      var navUrl = "https://www.google.com/maps/dir/?api=1&destination=" + poi.lat + "," + poi.lng;
+      items += '<li><a href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">מפת גוגל</a></li>';
+      items += '<li><a href="' + escapeHtml(navUrl) + '" target="_blank" rel="noopener">ניווט</a></li>';
+    }
+    if (poi.reelUrl) {
+      items += '<li><a href="' + escapeHtml(poi.reelUrl) + '" target="_blank" rel="noopener">סרטון שמור</a></li>';
+    }
+    return '<details class="poi-menu"><summary>פרטים</summary><ul>' + items + '</ul></details>';
+  }
+
   function poiRowHtml(poi, votes) {
     return '<div class="poi-row">' +
       '<div class="poi-text">' + escapeHtml(poi.label) +
       (poi.note ? ' <span class="poi-note">(' + escapeHtml(poi.note) + ')</span>' : '') +
       '</div>' +
+      poiMenuHtml(poi) +
       '<div class="poi-votes">' + avatarsHtml(poi.id, votes) + '</div>' +
       '</div>';
   }
 
+  function dayMapPoints(day) {
+    return day.pois.filter(function (p) { return p.lat != null && p.lng != null; });
+  }
+
+  function dayMapHtml(day) {
+    if (dayMapPoints(day).length === 0) return "";
+    return '<div class="day-map" id="daymap-' + day.id + '"></div>';
+  }
+
   function dayCardHtml(day, votes) {
     var html = '<div class="day-card"><div class="day-head">' + escapeHtml(day.date) + ' — ' + escapeHtml(day.title) + '</div>';
+    html += dayMapHtml(day);
     for (var i = 0; i < day.pois.length; i++) html += poiRowHtml(day.pois[i], votes);
     html += '</div>';
     return html;
+  }
+
+  function destroyDayMaps() {
+    Object.keys(dayMaps).forEach(function (id) {
+      try { dayMaps[id].remove(); } catch (e) {}
+    });
+    dayMaps = {};
+  }
+
+  function initDayMaps() {
+    if (!window.L) return;
+    var days = TRIP.days[activeTab];
+    if (!days) return;
+    for (var i = 0; i < days.length; i++) {
+      var day = days[i];
+      var pts = dayMapPoints(day);
+      if (pts.length === 0) continue;
+      var el = document.getElementById("daymap-" + day.id);
+      if (!el) continue;
+      var map = L.map(el, { scrollWheelZoom: false }).setView([pts[0].lat, pts[0].lng], 13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 19
+      }).addTo(map);
+      var bounds = [];
+      pts.forEach(function (p) {
+        L.marker([p.lat, p.lng]).addTo(map).bindTooltip(p.label, { permanent: true, direction: "top", offset: [0, -8] });
+        bounds.push([p.lat, p.lng]);
+      });
+      if (bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24] });
+      dayMaps[day.id] = map;
+    }
   }
 
   function reelsHtml(cityId) {
@@ -388,10 +477,12 @@
         render(currentVotes);
       });
     }
+    initDayMaps();
   }
 
   function render(votes) {
     currentVotes = votes;
+    destroyDayMaps();
     document.getElementById("app").innerHTML = renderBody(votes);
     attachHandlers();
   }
