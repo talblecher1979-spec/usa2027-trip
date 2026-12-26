@@ -151,6 +151,12 @@
 
   .day-map { height: 200px; border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border); overflow: hidden; }
   .day-map .leaflet-tooltip { font-size: 0.72rem; }
+
+  details.shopping-list { flex-basis: 100%; margin: 6px 0 2px; font-size: 0.85rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  details.shopping-list summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+  details.shopping-list h4 { margin: 8px 0 2px; font-size: 0.85rem; }
+  details.shopping-list p { margin: 0 0 4px; color: var(--fg-muted); font-size: 0.85rem; line-height: 1.5; }
+  details.shopping-list .shopping-note { margin-top: 8px; font-size: 0.78rem; color: var(--fg-muted); font-style: italic; }
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
@@ -290,6 +296,16 @@
     return '<details class="poi-menu"><summary>פרטים</summary><ul>' + items + '</ul></details>';
   }
 
+  function shoppingListHtml(poi) {
+    if (!poi.shoppingList) return "";
+    var sl = poi.shoppingList;
+    var body = sl.categories.map(function (c) {
+      return '<h4>' + escapeHtml(c.title) + '</h4><p>' + escapeHtml(c.items) + '</p>';
+    }).join("");
+    if (sl.note) body += '<div class="shopping-note">' + escapeHtml(sl.note) + '</div>';
+    return '<details class="shopping-list"><summary>מה כדאי לקנות</summary>' + body + '</details>';
+  }
+
   function poiRowHtml(poi, votes) {
     var showNameHe = poi.nameHe && poi.nameHe !== poi.label;
     return '<div class="poi-row">' +
@@ -300,6 +316,7 @@
       '</div>' +
       poiMenuHtml(poi) +
       '<div class="poi-votes">' + avatarsHtml(poi.id, votes) + '</div>' +
+      shoppingListHtml(poi) +
       '</div>';
   }
 
