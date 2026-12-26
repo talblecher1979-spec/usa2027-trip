@@ -157,6 +157,16 @@
   details.shopping-list h4 { margin: 8px 0 2px; font-size: 0.85rem; }
   details.shopping-list p { margin: 0 0 4px; color: var(--fg-muted); font-size: 0.85rem; line-height: 1.5; }
   details.shopping-list .shopping-note { margin-top: 8px; font-size: 0.78rem; color: var(--fg-muted); font-style: italic; }
+
+  .sub-tablist { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .sub-tablist button {
+    background: none; border: none; color: var(--fg-muted);
+    font: inherit; font-size: 0.85rem; padding: 6px 10px; cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .sub-tablist button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+  .tips-group h3 { font-size: 0.95rem; font-weight: 600; margin: 14px 0 6px; }
+  .tips-group ul { margin: 0; padding-right: 1.1em; }
+  .tips-group li { margin-bottom: 6px; font-size: 0.9rem; }
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 </head>
@@ -205,6 +215,7 @@
   var currentVotes = {};
   var activeTab = "overview";
   var dayMaps = {};
+  var citySubTab = {};
 
   // ---------- Gate ----------
 
@@ -400,9 +411,34 @@
       '<p class="caveat">' + escapeHtml(ov.caveat) + '</p>';
   }
 
+  function visitTipsHtml(cityId) {
+    var tips = TRIP.visitTips && TRIP.visitTips[cityId];
+    if (!tips) return "";
+    return tips.map(function (t) {
+      return '<div class="tips-group"><h3>' + escapeHtml(t.title) + '</h3><ul>' +
+        t.items.map(function (i) { return '<li>' + escapeHtml(i) + '</li>'; }).join("") +
+        '</ul></div>';
+    }).join("");
+  }
+
+  function citySubTabsHtml(cityId) {
+    if (!(TRIP.visitTips && TRIP.visitTips[cityId])) return "";
+    var cur = citySubTab[cityId] || "days";
+    return '<div class="sub-tablist">' +
+      '<button data-subtab-city="' + cityId + '" data-subtab-key="days" aria-selected="' + (cur === "days") + '">לוח ימים</button>' +
+      '<button data-subtab-city="' + cityId + '" data-subtab-key="tips" aria-selected="' + (cur === "tips") + '">טיפים לביקור</button>' +
+      '</div>';
+  }
+
   function cityTabHtml(cityId, votes) {
     var html = "";
     if (TRIP.hotelNotes[cityId]) html += '<div class="hotel-chip">' + escapeHtml(TRIP.hotelNotes[cityId]) + '</div>';
+    html += citySubTabsHtml(cityId);
+    var sub = citySubTab[cityId] || "days";
+    if (sub === "tips" && TRIP.visitTips && TRIP.visitTips[cityId]) {
+      html += visitTipsHtml(cityId);
+      return html;
+    }
     var days = TRIP.days[cityId] || [];
     for (var i = 0; i < days.length; i++) html += dayCardHtml(days[i], votes);
     html += reelsHtml(cityId);
@@ -485,6 +521,13 @@
     var avatars = document.querySelectorAll(".avatar[data-poi]");
     avatars.forEach(function (el) {
       el.addEventListener("click", function () { onVote(el.getAttribute("data-poi"), el.getAttribute("data-member")); });
+    });
+    var subTabs = document.querySelectorAll("[data-subtab-city]");
+    subTabs.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        citySubTab[btn.getAttribute("data-subtab-city")] = btn.getAttribute("data-subtab-key");
+        render(currentVotes);
+      });
     });
     var whoBtns = document.querySelectorAll('[data-action="set-who"]');
     whoBtns.forEach(function (el) {
