@@ -108,6 +108,12 @@
   }
   .day-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
   .day-card .day-head { font-weight: 600; margin-bottom: 10px; }
+  .day-nav-footer { display: flex; gap: 8px; justify-content: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .day-nav-footer button {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; font: inherit; font-size: 0.8rem; color: var(--fg-muted); cursor: pointer;
+  }
+  .day-nav-footer button:hover { color: var(--fg); }
   .poi-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
   .poi-row:first-of-type { border-top: none; }
   .poi-text { flex: 1 1 220px; min-width: 0; font-size: 0.9rem; }
@@ -340,10 +346,18 @@
     return '<div class="day-map" id="daymap-' + day.id + '"></div>';
   }
 
+  function dayNavFooterHtml() {
+    return '<div class="day-nav-footer">' +
+      '<button type="button" data-action="scroll-top">⬆ חזרה למעלה</button>' +
+      '<button type="button" data-action="go-overview">☰ תפריט ראשי</button>' +
+      '</div>';
+  }
+
   function dayCardHtml(day, votes) {
     var html = '<div class="day-card"><div class="day-head">' + escapeHtml(day.date) + ' — ' + escapeHtml(day.title) + '</div>';
     html += dayMapHtml(day);
     for (var i = 0; i < day.pois.length; i++) html += poiRowHtml(day.pois[i], votes);
+    html += dayNavFooterHtml();
     html += '</div>';
     return html;
   }
@@ -521,6 +535,18 @@
     var avatars = document.querySelectorAll(".avatar[data-poi]");
     avatars.forEach(function (el) {
       el.addEventListener("click", function () { onVote(el.getAttribute("data-poi"), el.getAttribute("data-member")); });
+    });
+    var scrollTopBtns = document.querySelectorAll('[data-action="scroll-top"]');
+    scrollTopBtns.forEach(function (el) {
+      el.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+    });
+    var goOverviewBtns = document.querySelectorAll('[data-action="go-overview"]');
+    goOverviewBtns.forEach(function (el) {
+      el.addEventListener("click", function () {
+        activeTab = "overview";
+        render(currentVotes);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
     });
     var subTabs = document.querySelectorAll("[data-subtab-city]");
     subTabs.forEach(function (btn) {
