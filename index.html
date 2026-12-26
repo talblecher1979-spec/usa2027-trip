@@ -413,6 +413,22 @@
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
+  function shoppingGuideCardHtml() {
+    var sg = TRIP.shoppingGuide;
+    if (!sg) return "";
+    var body = sg.categories.map(function (c) {
+      return '<h4>' + escapeHtml(c.title) + '</h4><p>' + escapeHtml(c.items) + '</p>';
+    }).join("");
+    if (sg.note) body += '<div class="shopping-note">' + escapeHtml(sg.note) + '</div>';
+    if (sg.sourceLinks && sg.sourceLinks.length) {
+      var links = sg.sourceLinks.map(function (l) {
+        return '<li><a href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener">' + escapeHtml(l.label) + '</a></li>';
+      }).join("");
+      body += '<details class="reels"><summary>מקור: סרטונים שמורים</summary><ul>' + links + '</ul></details>';
+    }
+    return '<div class="day-card shopping-guide-card"><div class="day-head">' + escapeHtml(sg.title) + '</div>' + body + '</div>';
+  }
+
   function overviewHtml() {
     var ov = TRIP.overview;
     var closed = ov.closed.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join("");
@@ -422,7 +438,8 @@
       '<div class="two-col">' +
       '<div class="list-card closed"><h3>כבר סגור</h3><ul>' + closed + '</ul></div>' +
       '<div class="list-card open"><h3>עדיין פתוח</h3><ul>' + open + '</ul></div></div>' +
-      '<p class="caveat">' + escapeHtml(ov.caveat) + '</p>';
+      '<p class="caveat">' + escapeHtml(ov.caveat) + '</p>' +
+      '<h2 class="section-title">שופינג</h2>' + shoppingGuideCardHtml();
   }
 
   function visitTipsHtml(cityId) {
