@@ -369,8 +369,32 @@
     dayMaps = {};
   }
 
+  function initGenericMap(mapId, points) {
+    if (!window.L || !points || points.length === 0) return;
+    var el = document.getElementById("daymap-" + mapId);
+    if (!el) return;
+    var map = L.map(el, { scrollWheelZoom: false }).setView([points[0].lat, points[0].lng], 10);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19
+    }).addTo(map);
+    var bounds = [];
+    points.forEach(function (p) {
+      L.marker([p.lat, p.lng]).addTo(map).bindTooltip(p.label, { permanent: false, direction: "top", offset: [0, -8] });
+      bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24] });
+    dayMaps[mapId] = map;
+  }
+
   function initDayMaps() {
     if (!window.L) return;
+    if (activeTab === "fastfood") {
+      var ff = TRIP.fastFood || {};
+      initGenericMap("fastfood-five_guys", ff.five_guys || []);
+      initGenericMap("fastfood-shake_shack", ff.shake_shack || []);
+      return;
+    }
     var days = TRIP.days[activeTab];
     if (!days) return;
     for (var i = 0; i < days.length; i++) {
@@ -427,6 +451,38 @@
       body += '<details class="reels"><summary>מקור: סרטונים שמורים</summary><ul>' + links + '</ul></details>';
     }
     return '<div class="day-card shopping-guide-card"><div class="day-head">' + escapeHtml(sg.title) + '</div>' + body + '</div>';
+  }
+
+  function fastFoodLocationHtml(loc) {
+    var mapsQuery = encodeURIComponent(loc.address || loc.label);
+    var mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + mapsQuery;
+    var navUrl = (loc.lat != null && loc.lng != null)
+      ? "https://www.google.com/maps/dir/?api=1&destination=" + loc.lat + "," + loc.lng
+      : "https://www.google.com/maps/dir/?api=1&destination=" + mapsQuery;
+    return '<div class="poi-row">' +
+      '<div class="poi-text">' +
+      (loc.city ? '<span class="poi-name-he">' + escapeHtml(loc.city) + '</span> - ' : '') +
+      escapeHtml(loc.label) +
+      (loc.address ? '<div class="poi-desc">' + escapeHtml(loc.address) + '</div>' : '') +
+      (loc.note ? '<div class="poi-desc" style="font-style:italic">' + escapeHtml(loc.note) + '</div>' : '') +
+      '</div>' +
+      '<details class="poi-menu"><summary>פרטים</summary><ul>' +
+      '<li><a href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">מפת גוגל</a></li>' +
+      '<li><a href="' + escapeHtml(navUrl) + '" target="_blank" rel="noopener">ניווט</a></li>' +
+      '</ul></details>' +
+      '</div>';
+  }
+
+  function fastFoodChainCardHtml(chainKey, chainLabel) {
+    var locs = (TRIP.fastFood && TRIP.fastFood[chainKey]) || [];
+    if (!locs.length) return "";
+    var body = '<div class="day-map" id="daymap-fastfood-' + chainKey + '"></div>';
+    body += locs.map(fastFoodLocationHtml).join("");
+    return '<div class="day-card"><div class="day-head">' + escapeHtml(chainLabel) + '</div>' + body + '</div>';
+  }
+
+  function fastFoodTabHtml() {
+    return fastFoodChainCardHtml("five_guys", "Five Guys") + fastFoodChainCardHtml("shake_shack", "Shake Shack");
   }
 
   function overviewHtml() {
@@ -533,6 +589,7 @@
     if (cityId === "overview") return overviewHtml();
     if (cityId === "hotels") return hotelsTabHtml();
     if (cityId === "traderjoes") return shoppingGuideCardHtml();
+    if (cityId === "fastfood") return fastFoodTabHtml();
     return cityTabHtml(cityId, votes);
   }
 
