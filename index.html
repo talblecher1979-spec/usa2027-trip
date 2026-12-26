@@ -111,6 +111,8 @@
   .poi-row:first-of-type { border-top: none; }
   .poi-text { flex: 1 1 220px; min-width: 0; font-size: 0.9rem; }
   .poi-text .poi-note { color: var(--fg-muted); font-size: 0.82rem; }
+  .poi-text .poi-name-he { color: var(--fg-muted); font-size: 0.85rem; }
+  .poi-text .poi-desc { color: var(--fg-muted); font-size: 0.8rem; margin-top: 1px; }
   .poi-votes { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .poi-count { font-size: 0.78rem; color: var(--fg-muted); min-width: 34px; text-align: left; }
   details.reels { margin-top: 10px; font-size: 0.88rem; }
@@ -288,9 +290,12 @@
   }
 
   function poiRowHtml(poi, votes) {
+    var showNameHe = poi.nameHe && poi.nameHe !== poi.label;
     return '<div class="poi-row">' +
       '<div class="poi-text">' + escapeHtml(poi.label) +
+      (showNameHe ? ' <span class="poi-name-he">(' + escapeHtml(poi.nameHe) + ')</span>' : '') +
       (poi.note ? ' <span class="poi-note">(' + escapeHtml(poi.note) + ')</span>' : '') +
+      (poi.desc ? '<div class="poi-desc">' + escapeHtml(poi.desc) + '</div>' : '') +
       '</div>' +
       poiMenuHtml(poi) +
       '<div class="poi-votes">' + avatarsHtml(poi.id, votes) + '</div>' +
